@@ -16,6 +16,34 @@ import { CommerceTopRail } from "./commerceShared";
 const stripePublishableKey = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY as string | undefined;
 const stripePromise = stripePublishableKey ? loadStripe(stripePublishableKey) : null;
 
+const DEMO_CARD = {
+  number: "4242 4242 4242 4242",
+  exp: "12/34",
+  cvc: "123",
+  zip: "70402",
+} as const;
+
+function digitsOnly(value: string) {
+  return value.replace(/\D/g, "");
+}
+
+function formatCardNumber(value: string) {
+  const digits = digitsOnly(value).slice(0, 16);
+  const groups = digits.match(/.{1,4}/g) ?? [];
+  return groups.join(" ");
+}
+
+function formatExpiry(value: string) {
+  const digits = digitsOnly(value).slice(0, 4);
+  if (digits.length <= 2) return digits;
+  return `${digits.slice(0, 2)}/${digits.slice(2)}`;
+}
+
+function formatCardPreview(value: string) {
+  const lastFour = digitsOnly(value).slice(-4) || "4242";
+  return `•••• •••• •••• ${lastFour}`;
+}
+
 const orderTypes = [
   { value: "pickup", label: "Pickup" },
   { value: "drive-thru", label: "Drive-thru" },
@@ -24,10 +52,10 @@ const orderTypes = [
 const CARD_ELEMENT_OPTIONS = {
   style: {
     base: {
-      color: "#e1e4ad",
+      color: "#1b1713",
       fontFamily: "'Inter', sans-serif",
       fontSize: "16px",
-      "::placeholder": { color: "rgba(215,217,161,0.4)" },
+      "::placeholder": { color: "rgba(27,23,19,0.4)" },
     },
     invalid: { color: "#f87171" },
   },
@@ -48,6 +76,11 @@ function CheckoutFormCommon({ navigate, stripeConfigured, stripe, elements }: Ch
   const [pickupName, setPickupName] = useState(user?.userName ?? "");
   const [specialInstructions, setSpecialInstructions] = useState("");
   const [cardError, setCardError] = useState("");
+  const [demoCardNumber, setDemoCardNumber] = useState<string>(DEMO_CARD.number);
+  const [demoCardExpiry, setDemoCardExpiry] = useState<string>(DEMO_CARD.exp);
+  const [demoCardCvc, setDemoCardCvc] = useState<string>(DEMO_CARD.cvc);
+  const [demoCardZip, setDemoCardZip] = useState<string>(DEMO_CARD.zip);
+  const [demoCardName, setDemoCardName] = useState<string>(user?.userName ?? "");
   const [statusMessage, setStatusMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const visibleItems = useMemo(() => filterRewardsExclusiveNamedItems(items), [items]);
@@ -75,19 +108,28 @@ function CheckoutFormCommon({ navigate, stripeConfigured, stripe, elements }: Ch
   const selectedLocation = locations.find((location) => location.id === locationId);
   const selectedOrderType = orderTypes.find((option) => option.value === orderType)?.label ?? "Pickup";
   const pointsEarned = calculatePointsEarned(visibleSubtotal);
+  const demoCardLastFour = useMemo(() => digitsOnly(demoCardNumber).slice(-4) || "4242", [demoCardNumber]);
+  const paymentSummaryLabel = stripeConfigured ? "Card (Stripe test)" : `Card •••• ${demoCardLastFour}`;
 
   async function submitCheckout() {
     if (!isReady) return;
 
-    setSubmitting(true);
     setStatusMessage("");
     setCardError("");
+
+    const trimmedPickupName = pickupName.trim();
+    if (!trimmedPickupName) {
+      setStatusMessage("Pickup name is required.");
+      return;
+    }
+
+    setSubmitting(true);
 
     try {
       const order = await orderApi.createOrder({
         locationId,
         orderType,
-        pickupName,
+        pickupName: trimmedPickupName,
         specialInstructions,
         total: visibleSubtotal,
         items: visibleItems.map((item) => ({
@@ -138,19 +180,21 @@ function CheckoutFormCommon({ navigate, stripeConfigured, stripe, elements }: Ch
             throw error;
           }
 
+          const cardLastFour = demoCardLastFour;
           await paymentsApi.checkout({
             orderId: order.id,
-            paymentMethod: "Demo",
+            paymentMethod: "Card",
             amount: visibleSubtotal,
-            cardLastFour: "0000",
+            cardLastFour,
           });
         }
       } else {
+        const cardLastFour = demoCardLastFour;
         await paymentsApi.checkout({
           orderId: order.id,
-          paymentMethod: "Demo",
+          paymentMethod: "Card",
           amount: visibleSubtotal,
-          cardLastFour: "0000",
+          cardLastFour,
         });
       }
 
@@ -199,6 +243,10 @@ function CheckoutFormCommon({ navigate, stripeConfigured, stripe, elements }: Ch
               <strong>${visibleSubtotal.toFixed(2)}</strong>
             </div>
             <div className="commerce-summary-row">
+              <span>Payment</span>
+              <strong>{paymentSummaryLabel}</strong>
+            </div>
+            <div className="commerce-summary-row">
               <span>Points after payment</span>
               <strong>{pointsEarned}</strong>
             </div>
@@ -206,7 +254,7 @@ function CheckoutFormCommon({ navigate, stripeConfigured, stripe, elements }: Ch
             <div style={{ display: "flex", justifyContent: "center", width: "100%" }}>
               <button
                 className="commerce-primary-button commerce-primary-button-block"
-                disabled={submitting || !isReady || (stripeConfigured && (!stripe || !elements))}
+                disabled={submitting || !isReady || !pickupName.trim() || (stripeConfigured && (!stripe || !elements))}
                 onClick={submitCheckout}
                 type="button"
               >
@@ -262,19 +310,21 @@ function CheckoutFormCommon({ navigate, stripeConfigured, stripe, elements }: Ch
               </label>
 
               <label className="commerce-field">
-                <span>Pickup name</span>
+                <span>Pickup name (required)</span>
                 <input
                   className="commerce-input"
                   value={pickupName}
                   onChange={(event) => setPickupName(event.target.value)}
+                  placeholder="Enter a pickup name"
+                  required
                 />
               </label>
 
-              <label className="commerce-field commerce-field-full">
+              <div className="commerce-field commerce-field-full">
                 <span>Payment details</span>
                 {stripeConfigured ? (
                   <>
-                    <p style={{ fontSize: "0.85rem", color: "rgba(255,255,255,0.6)", margin: "0 0 10px" }}>
+                    <p style={{ fontSize: "0.85rem", color: "rgba(27,23,19,0.68)", margin: "0 0 10px" }}>
                       Test checkout (no real charges). Use any Stripe test card.
                     </p>
                     <div className="stripe-card-wrapper">
@@ -283,13 +333,123 @@ function CheckoutFormCommon({ navigate, stripeConfigured, stripe, elements }: Ch
                     {cardError ? <p className="stripe-card-error">{cardError}</p> : null}
                   </>
                 ) : (
-                  <p style={{ fontSize: "0.85rem", color: "rgba(255,255,255,0.5)", margin: "0.25rem 0 0" }}>
-                    Demo payment mode (no real charge). To enable Stripe test payments, set{" "}
-                    <code>STRIPE_PUBLISHABLE_KEY</code> and <code>STRIPE_SECRET_KEY</code> in <code>.env</code> (see{" "}
-                    <code>.env.example</code>).
-                  </p>
+                  <>
+                    <div className="demo-payment-header">
+                      <strong>Payment method</strong>
+                      <span className="demo-payment-badge">Demo</span>
+                    </div>
+                    <p className="demo-payment-copy">This is a demo checkout — no real charges are made.</p>
+
+                    <div className="demo-payment-preview">
+                      <span className="demo-payment-preview-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <rect x="2" y="5" width="20" height="14" rx="2" />
+                          <path d="M2 10h20" />
+                          <path d="M6 15h2" />
+                        </svg>
+                      </span>
+                      <div style={{ display: "grid", gap: 2, minWidth: 0, flex: 1 }}>
+                        <span className="demo-payment-preview-label">Card</span>
+                        <strong className="demo-payment-preview-number">{formatCardPreview(demoCardNumber)}</strong>
+                      </div>
+                      <span className="demo-payment-preview-lock" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <rect x="5" y="11" width="14" height="10" rx="2" />
+                          <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+                        </svg>
+                      </span>
+                    </div>
+
+                    <div className="demo-payment-fields">
+                      <label className="commerce-field demo-payment-span-full">
+                        <span>Card number</span>
+                        <input
+                          className="commerce-input"
+                          value={demoCardNumber}
+                          onChange={(event) => {
+                            setDemoCardNumber(formatCardNumber(event.target.value));
+                            setCardError("");
+                          }}
+                          inputMode="numeric"
+                          autoComplete="cc-number"
+                          placeholder={DEMO_CARD.number}
+                          maxLength={19}
+                        />
+                      </label>
+
+                      <label className="commerce-field">
+                        <span>Expiry</span>
+                        <input
+                          className="commerce-input"
+                          value={demoCardExpiry}
+                          onChange={(event) => setDemoCardExpiry(formatExpiry(event.target.value))}
+                          inputMode="numeric"
+                          autoComplete="cc-exp"
+                          placeholder="MM/YY"
+                          maxLength={5}
+                        />
+                      </label>
+
+                      <label className="commerce-field">
+                        <span>CVC</span>
+                        <input
+                          className="commerce-input"
+                          value={demoCardCvc}
+                          onChange={(event) => setDemoCardCvc(digitsOnly(event.target.value).slice(0, 4))}
+                          inputMode="numeric"
+                          autoComplete="cc-csc"
+                          placeholder={DEMO_CARD.cvc}
+                          maxLength={4}
+                          type="password"
+                        />
+                      </label>
+
+                      <label className="commerce-field">
+                        <span>Name on card</span>
+                        <input
+                          className="commerce-input"
+                          value={demoCardName}
+                          onChange={(event) => setDemoCardName(event.target.value)}
+                          autoComplete="cc-name"
+                          placeholder={pickupName.trim() || "Demo User"}
+                        />
+                      </label>
+
+                      <label className="commerce-field">
+                        <span>ZIP code</span>
+                        <input
+                          className="commerce-input"
+                          value={demoCardZip}
+                          onChange={(event) => setDemoCardZip(digitsOnly(event.target.value).slice(0, 10))}
+                          inputMode="numeric"
+                          autoComplete="postal-code"
+                          placeholder={DEMO_CARD.zip}
+                          maxLength={10}
+                        />
+                      </label>
+                    </div>
+
+                    {cardError ? <p className="stripe-card-error">{cardError}</p> : null}
+
+                    <div style={{ display: "flex", justifyContent: "center", width: "100%" }}>
+                      <button
+                        className="commerce-secondary-button demo-payment-button"
+                        onClick={() => {
+                          setDemoCardNumber(DEMO_CARD.number);
+                          setDemoCardExpiry(DEMO_CARD.exp);
+                          setDemoCardCvc(DEMO_CARD.cvc);
+                          setDemoCardZip(DEMO_CARD.zip);
+                          setDemoCardName((current) => current || pickupName.trim() || user?.userName || "Demo User");
+                          setCardError("");
+                        }}
+                        type="button"
+                      >
+                        Use demo card
+                      </button>
+                    </div>
+                  </>
                 )}
-              </label>
+              </div>
 
               <label className="commerce-field commerce-field-full">
                 <span>Special instructions</span>

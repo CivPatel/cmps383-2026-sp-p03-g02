@@ -5456,6 +5456,10 @@ html {
     padding: 0.85rem 1rem;
   }
 
+  .demo-payment-fields {
+    grid-template-columns: 1fr;
+  }
+
   .home-section-header h2 {
     font-size: clamp(1.5rem, 6vw, 2.2rem);
   }
@@ -5474,6 +5478,99 @@ html {
     width: 100%;
     text-align: center;
   }
+}
+
+/* ======================================================
+   DEMO - checkout payment placeholder
+   ====================================================== */
+
+.demo-payment-header {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.demo-payment-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.25rem 0.6rem;
+  border-radius: 999px;
+  background: #ead7c5;
+  color: #40261a;
+  font-weight: 800;
+  font-size: 0.75rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.demo-payment-copy {
+  margin: 0;
+  color: rgba(27, 23, 19, 0.72);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.demo-payment-preview {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  border-radius: 1.25rem;
+  background: #1d2d3c;
+  color: #fffaf4;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.18);
+}
+
+.demo-payment-preview-icon,
+.demo-payment-preview-lock {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.demo-payment-preview-icon svg {
+  width: 22px;
+  height: 22px;
+}
+
+.demo-payment-preview-lock svg {
+  width: 18px;
+  height: 18px;
+  color: #f2c57d;
+}
+
+.demo-payment-preview-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: rgba(234, 220, 209, 0.92);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.demo-payment-preview-number {
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.demo-payment-fields {
+  margin-top: 0.85rem;
+  display: grid;
+  gap: 0.9rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.demo-payment-span-full {
+  grid-column: 1 / -1;
+}
+
+.demo-payment-button {
+  width: 100%;
+  text-align: center;
 }
 
 /* ======================================================

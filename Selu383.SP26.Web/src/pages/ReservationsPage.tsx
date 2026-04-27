@@ -197,7 +197,7 @@ export default function ReservationsPage({ navigate }: PageProps) {
                 </div>
                 <div style={{ flex: 1, minWidth: 120 }}>
                   <label htmlFor="party-size" style={{ display: "block", fontWeight: 600, marginBottom: 6 }}>
-                    Party size
+                    Party size (max 20)
                   </label>
                   <input
                     id="party-size"

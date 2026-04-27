@@ -91,9 +91,9 @@ public class ReservationsController(DataContext dataContext) : ControllerBase
             return Unauthorized();
         }
 
-        if (dto.PartySize < 1)
+        if (dto.PartySize < 1 || dto.PartySize > 20)
         {
-            return BadRequest();
+            return BadRequest(new { message = "Party size must be between 1 and 20." });
         }
 
         var locationExists = dataContext.Set<Location>().Any(x => x.Id == dto.LocationId);
